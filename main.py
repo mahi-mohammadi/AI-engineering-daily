@@ -214,15 +214,28 @@ def shortlist_ids(answer, available):
     return list(dict.fromkeys(x["id"] for x in rows if x.get("id") in available))[:CFG["max_finalists"]]
 
 
+class TelegramError(RuntimeError):
+    pass
+
+
 def tg(method, data=None, files=None):
     token = require_env("TELEGRAM_BOT_TOKEN")
     url = f"https://api.telegram.org/bot{token}/{method}"
     r = requests.post(url, data=data if files else None, json=None if files else data,
                       files=files, timeout=25)
-    r.raise_for_status()
-    body = r.json()
-    if not body.get("ok"):
-        raise RuntimeError("Telegram API rejected " + method)
+    try:
+        body = r.json()
+    except ValueError:
+        raise TelegramError(f"{method}: HTTP {r.status_code}") from None
+    if not r.ok or not body.get("ok"):
+        # Only allow known diagnostic phrases in public logs, never raw API responses.
+        description = str(body.get("description", "")).lower()
+        known = ("chat not found", "bot is not a member", "bot was kicked",
+                 "not enough rights", "need administrator rights", "forbidden",
+                 "unauthorized", "message to edit not found", "message can\'t be edited",
+                 "message to pin not found", "file is too big", "wrong file identifier")
+        reason = next((x for x in known if x in description), "request rejected")
+        raise TelegramError(f"{method}: HTTP {r.status_code}: {reason}")
     return body["result"]
 
 
@@ -265,9 +278,54 @@ def load_state():
                 raise ValueError("Invalid history")
             datetime.strptime(value, "%Y-%m-%d")
         return state, pinned["message_id"], True
-    except Exception:
-        LOG.warning("Telegram storage unavailable; continuing without history")
+    except Exception as exc:
+        LOG.warning("Telegram storage unavailable; continuing without history (%s)",
+                    str(exc) if isinstance(exc, TelegramError) else type(exc).__name__)
         return empty_state(), None, False
+
+
+def write_state(state, message_id):
+    channel = require_env("TELEGRAM_STORAGE_CHANNEL_ID")
+    if channel.strip() == require_env("TELEGRAM_CHANNEL_ID").strip():
+        raise ValueError("Storage and destination channels must be distinct")
+    payload = json.dumps(state, indent=2).encode()
+    files = {"document": ("state.json", payload, "application/json")}
+    if message_id is None:
+        result = tg("sendDocument", {"chat_id": channel}, files)
+        tg("pinChatMessage", {"chat_id": channel, "message_id": result["message_id"], "disable_notification": True})
+    else:
+        tg("editMessageMedia", {"chat_id": channel, "message_id": message_id,
+             "media": json.dumps({"type": "document", "media": "attach://document"})}, files)
+
+
+def check_storage(video_id=None, published_date=None):
+    """Initialize or verify storage; optionally recover a confirmed publication."""
+    channel = require_env("TELEGRAM_STORAGE_CHANNEL_ID")
+    if channel.strip() == require_env("TELEGRAM_CHANNEL_ID").strip():
+        raise ValueError("Storage and destination channels must be distinct")
+    bot = tg("getMe")
+    chat = tg("getChat", {"chat_id": channel})
+    if chat.get("type") != "channel":
+        raise ValueError("Storage must be a dedicated private channel")
+    membership = tg("getChatMember", {"chat_id": channel, "user_id": bot["id"]})
+    if membership.get("status") != "administrator" or not all(membership.get(p) for p in ("can_post_messages", "can_edit_messages")):
+        raise TelegramError("Storage bot requires administrator posting and editing permissions")
+    LOG.info("Storage channel and administrator permissions verified")
+    state, message_id, safe = load_state()
+    if not safe:
+        raise TelegramError("Storage history unreadable; will not overwrite existing data")
+    if video_id:
+        if not ID.fullmatch(video_id):
+            raise ValueError("Invalid confirmed video ID")
+        date = datetime.strptime(published_date, "%Y-%m-%d").date().isoformat()
+        state["published"][video_id] = date
+        state["last_published"] = max(state.get("last_published") or date, date)
+    if message_id is None or video_id:
+        write_state(state, message_id)
+    verified, pinned_id, safe = load_state()
+    if not safe or pinned_id is None or verified != state:
+        raise TelegramError("Storage read-back verification failed")
+    LOG.info("Storage state.json pinned and verified; %d historical entries", len(verified["published"]))
 
 
 def save_state(state, message_id, safe, vid):
@@ -284,16 +342,10 @@ def save_state(state, message_id, safe, vid):
         history = {i: d for i, d in state["published"].items() if d >= cutoff}
         history[vid] = today()
         state = {"last_published": today(), "published": history}
-        payload = json.dumps(state, indent=2).encode()
-        files = {"document": ("state.json", payload, "application/json")}
-        if message_id is None:
-            result = tg("sendDocument", {"chat_id": channel}, files)
-            tg("pinChatMessage", {"chat_id": channel, "message_id": result["message_id"], "disable_notification": True})
-        else:
-            tg("editMessageMedia", {"chat_id": channel, "message_id": message_id,
-                 "media": json.dumps({"type": "document", "media": "attach://document"})}, files)
-    except Exception:
-        LOG.warning("Post delivered but optional storage update failed")
+        write_state(state, message_id)
+    except Exception as exc:
+        LOG.warning("Post delivered but optional storage update failed (%s)",
+                    str(exc) if isinstance(exc, TelegramError) else type(exc).__name__)
 
 
 def format_post(c, decision):
@@ -372,10 +424,19 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--publish", action="store_true")
+    mode.add_argument("--check-storage", action="store_true")
+    parser.add_argument("--confirmed-video-id")
+    parser.add_argument("--confirmed-publication-date")
     args = parser.parse_args()
     try:
-        main(args.publish)
+        if args.check_storage:
+            if bool(args.confirmed_video_id) != bool(args.confirmed_publication_date):
+                raise ValueError("Supply both confirmed publication fields")
+            check_storage(args.confirmed_video_id, args.confirmed_publication_date)
+        else:
+            main(args.publish)
     except Exception as exc:
         # HTTP exceptions can contain API keys in URLs; never print them.
-        LOG.error("Run stopped (%s); check credentials, quotas and service status. If send was attempted, check channel before rerunning.", type(exc).__name__)
+        LOG.error("Run stopped (%s); check credentials, quotas and service status. If send was attempted, check channel before rerunning.",
+                  str(exc) if isinstance(exc, TelegramError) else type(exc).__name__)
         sys.exit(1)
