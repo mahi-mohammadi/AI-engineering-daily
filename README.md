@@ -4,7 +4,7 @@ Daily English-language YouTube recommendations for software engineers, published
 
 ## Design
 
-GitHub Actions runs at 10:00 Europe/Berlin. Python chooses four distinct topics and one query per topic. Each query is searched by relevance, viewCount and date (30 results each; date search uses 7 days). Deduplicate, check public availability, English language hints, duration >= 5 minutes, and age <= 30 days. Keep up to 40 candidates using round-robin sampling across result lists. Two Sol calls at medium reasoning shortlist five and choose one (or skip). Enrich finalists with linked public GitHub README excerpts when available. No video download or transcript scraping. The recommendation is editorial, not a claim that the video was watched. No engagement formulas or derived YouTube metrics.
+GitHub Actions runs at 10:00 Europe/Berlin. Python chooses four distinct topics and one query per topic. Each query is searched by relevance, viewCount and date (30 results each; date search uses 7 days). Deduplicate, check public availability, English language hints, duration >= 5 minutes, and age <= 30 days. Keep up to 40 candidates using round-robin sampling across result lists. Two GPT-6 Luna calls at medium reasoning shortlist five and choose one (or skip). Enrich finalists with linked public GitHub README excerpts when available. No video download or transcript scraping. The recommendation is editorial, not a claim that the video was watched. No engagement formulas or derived YouTube metrics.
 
 Telegram sends one original video link and a concise English recommendation. A pinned JSON document in a separate private Telegram channel is optional best-effort storage. Read failure never blocks discovery or publication; unreadable history is never overwritten. State is not a guarantee of exactly-once delivery. Never automatically retry a send with an uncertain outcome. No database, server or MCP.
 
@@ -21,7 +21,7 @@ Local setup: Python 3.12, pip install -r requirements.txt, set the same environm
 
 ## Cost and limitations
 
-Two model calls in a normal successful run; no automatic LLM retries. Configurable budgets, bounded payloads and output tokens. The $3/month target is approximate, not a hard provider spending cap; manual runs, pricing changes and unexpected billing can increase it. Set billing alerts in the OpenAI project. The code logs model and token counts, but not secrets or raw API errors. GitHub public run logs are public; avoid putting private material in prompts/config.
+Two model calls in a normal successful run; no automatic LLM retries. Configurable budgets, bounded payloads and output tokens. The estimated model cost is around $0.07/month at 13,000 input and 2,000 output tokens per day. The $3/month target is approximate, not a hard provider spending cap; manual runs, pricing changes and unexpected billing can increase it. Set billing alerts in the OpenAI project. The code logs model and token counts, but not secrets or raw API errors. GitHub public run logs are public; avoid putting private material in prompts/config.
 
 YouTube language preference is not a strict language filter. Metadata and linked documentation cannot establish everything in a video. A skip is preferable to a weak recommendation. Storage retains only recent publication IDs and dates; a failed storage write or missing state can allow duplicates. GitHub schedules can be delayed or disabled after inactivity. External service permissions, live API behavior and editorial quality need end-to-end testing before automatic publishing.
 
