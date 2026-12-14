@@ -9,6 +9,18 @@ on:
         description: Publish to Telegram (unchecked = dry run)
         type: boolean
         default: false
+      check_storage:
+        description: Initialize or verify Telegram storage only (no AI or publication)
+        type: boolean
+        default: false
+      confirmed_video_id:
+        description: Optional already-published YouTube ID to recover into state
+        type: string
+        default: ''
+      confirmed_publication_date:
+        description: Publication date (YYYY-MM-DD) for recovery
+        type: string
+        default: ''
   push:
     branches: [main]
 
@@ -44,14 +56,22 @@ jobs:
       - name: Run curator
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           TELEGRAM_STORAGE_CHANNEL_ID: ${{ secrets.TELEGRAM_STORAGE_CHANNEL_ID }}
           PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+          CHECK_STORAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.check_storage }}
+          CONFIRMED_VIDEO_ID: ${{ inputs.confirmed_video_id }}
+          CONFIRMED_PUBLICATION_DATE: ${{ inputs.confirmed_publication_date }}
         run: |
-          if [ "$PUBLISH" = "true" ]; then
+          if [ "$CHECK_STORAGE" = "true" ]; then
+            if [ -n "$CONFIRMED_VIDEO_ID" ] || [ -n "$CONFIRMED_PUBLICATION_DATE" ]; then
+              python main.py --check-storage --confirmed-video-id "$CONFIRMED_VIDEO_ID" --confirmed-publication-date "$CONFIRMED_PUBLICATION_DATE"
+            else
+              python main.py --check-storage
+            fi
+          elif [ "$PUBLISH" = "true" ]; then
             python main.py --publish
           else
             python main.py --dry-run
