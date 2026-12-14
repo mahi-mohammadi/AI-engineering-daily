@@ -85,7 +85,7 @@ def candidate(item, now, known):
         return None
     sn = item.get("snippet", {})
     st = item.get("status", {})
-    if st.get("privacyStatus") != "public" or st.get("uploadStatus") != "processed":
+    if st.get("privacyStatus") != "public" or st.get("uploadStatus", "processed") != "processed":
         return None
     if sn.get("liveBroadcastContent") in ("live", "upcoming"):
         return None
@@ -158,13 +158,14 @@ def ask(stage, schema, payload):
     size = len((instructions + data + json.dumps(schema)).encode("utf-8")) + 1000
     estimated = (size * CFG["input_price_per_million"] +
                  CFG["max_output_tokens"] * CFG["output_price_per_million"]) / 1e6
-    reserve = 0.025 if stage == "researcher" else 0
+    reserve = 0.003 if stage == "researcher" else 0
     if SPENT + estimated + reserve > CFG["daily_estimated_budget_usd"]:
         LOG.warning("%s input exceeds conservative budget; skipping", stage)
         return None
     response = requests.post("https://api.openai.com/v1/responses",
         headers={"Authorization": "Bearer " + require_env("OPENAI_API_KEY")},
-        json={"model": os.getenv("OPENAI_MODEL") or CFG["model"],
+        json={"model": CFG["model"],
+              "service_tier": "default",
               "reasoning": {"effort": CFG["reasoning"]},
               "instructions": instructions, "input": data, "store": False,
               "max_output_tokens": CFG["max_output_tokens"],
@@ -308,6 +309,8 @@ def format_post(c, decision):
 
 
 def main(publish=False):
+    if CFG["model"] != "gpt-6-luna":
+        raise RuntimeError("Only GPT-6 Luna is permitted by the cost policy")
     require_env("YOUTUBE_API_KEY")
     require_env("OPENAI_API_KEY")
     if publish:
