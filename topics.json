@@ -1,0 +1,62 @@
+{
+  "Agentic coding": [
+    "agentic coding workflows",
+    "AI coding agent architecture",
+    "Claude Code advanced techniques",
+    "Codex engineering workflows",
+    "AI coding agents implementation",
+    "AI coding agent testing"
+  ],
+  "AI engineering": [
+    "production LLM engineering",
+    "advanced RAG architecture",
+    "LLM application development",
+    "LLM evaluation engineering",
+    "LLM inference optimization",
+    "AI infrastructure engineering"
+  ],
+  "Software engineering": [
+    "software engineering case study",
+    "production engineering lessons learned",
+    "advanced software architecture",
+    "software testing strategies",
+    "software reliability engineering",
+    "code review engineering"
+  ],
+  "AI agents": [
+    "building AI agents",
+    "agent orchestration",
+    "MCP server implementation",
+    "multi agent architecture",
+    "AI agent evaluation",
+    "AI agent tool calling"
+  ],
+  "LLM research": [
+    "LLM research explained",
+    "language model reasoning research",
+    "efficient model inference",
+    "LLM evaluation research",
+    "transformer architecture research"
+  ],
+  "Developer tools": [
+    "modern developer workflows",
+    "developer automation techniques",
+    "AI developer tools deep dive",
+    "developer productivity engineering",
+    "programming tools engineering"
+  ],
+  "System design": [
+    "distributed systems engineering",
+    "scalable system architecture",
+    "system design case study",
+    "database architecture engineering",
+    "distributed systems deep dive"
+  ],
+  "Open source": [
+    "open source AI agents",
+    "open source developer tools",
+    "open source AI projects",
+    "open source coding agents",
+    "open source infrastructure engineering"
+  ]
+}

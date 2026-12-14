@@ -1,0 +1,17 @@
+{
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "topics_per_day": 4,
+  "results_per_search": 30,
+  "max_age_days": 30,
+  "recent_search_days": 7,
+  "min_duration_minutes": 5,
+  "max_candidates": 40,
+  "max_finalists": 5,
+  "description_chars": 600,
+  "evidence_chars": 1200,
+  "max_output_tokens": 1500,
+  "daily_estimated_budget_usd": 0.09,
+  "input_price_per_million": 2,
+  "output_price_per_million": 10
+}
