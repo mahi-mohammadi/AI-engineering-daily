@@ -1,5 +1,5 @@
 {
-  "model": "gpt-6.2-sol",
+  "model": "gpt-6-luna",
   "reasoning": "medium",
   "topics_per_day": 4,
   "results_per_search": 30,
@@ -12,6 +12,6 @@
   "evidence_chars": 1200,
   "max_output_tokens": 1500,
   "daily_estimated_budget_usd": 0.09,
-  "input_price_per_million": 2,
-  "output_price_per_million": 10
+  "input_price_per_million": 0.1,
+  "output_price_per_million": 0.5
 }
