@@ -413,7 +413,8 @@ def main(publish=False):
         print("DRY RUN — not published:\n" + post)
         return
     # Never automatically retry this non-idempotent request.
-    tg("sendMessage", {"chat_id": require_env("TELEGRAM_CHANNEL_ID"), "text": post})
+    tg("sendMessage", {"chat_id": require_env("TELEGRAM_CHANNEL_ID"),
+                       "message_thread_id": 4, "text": post})
     LOG.info("Published video %s", vid)
     save_state(state, msg, safe, vid)
 
